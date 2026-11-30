@@ -11,4 +11,8 @@ data:
     # Redis configuration
     appendonly yes
     ignore-warnings ARM64-COW-BUG
+    {{- if .Values.redis.pass }}
+    requirepass {{ .Values.redis.auth.pass | quote }}
+    {{- end }}
+
 {{- end }}

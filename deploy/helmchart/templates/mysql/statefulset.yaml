@@ -42,7 +42,9 @@ spec:
         name: data
       spec:
         accessModes: ["{{ .Values.mysql.persistence.accessModes }}"]
+        {{- if .Values.mysql.persistence.storageClass }}
         storageClassName: "{{ .Values.mysql.persistence.storageClass }}"
+        {{- end }}
         resources:
           requests:
             storage: "{{ .Values.mysql.persistence.size }}"

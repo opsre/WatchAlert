@@ -15,5 +15,5 @@ spec:
   selector:
     app: {{ include "watchalert.componentName" (dict "root" . "component" "mysql") }}
   sessionAffinity: None
-  type: ClusterIP
+  type: {{ .Values.mysql.service.type }}
 {{- end }}

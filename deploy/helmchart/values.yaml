@@ -182,6 +182,8 @@ mysql:
   # Required when enabled is false. DNS name or IP reachable from the cluster.
   host: ""
   port: 3306
+  service:
+    type: ClusterIP
 
   image:
     repository: docker.1ms.run/mysql
@@ -203,6 +205,8 @@ redis:
   enabled: true
   # Required when enabled is false. DNS name or IP reachable from the cluster.
   host: ""
+  auth:
+    pass: ""
   port: 6379
 
   image:
