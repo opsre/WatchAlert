@@ -45,7 +45,9 @@ spec:
         name: redis-data
       spec:
         accessModes: ["{{ .Values.redis.persistence.accessModes }}"]
+        {{- if .Values.redis.persistence.storageClass }}
         storageClassName: "{{ .Values.redis.persistence.storageClass }}"
+        {{- end }}
         resources:
           requests:
             storage: "{{ .Values.redis.persistence.size }}"
