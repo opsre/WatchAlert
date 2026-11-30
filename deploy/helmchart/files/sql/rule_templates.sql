@@ -1160,8 +1160,6 @@ INSERT ignore INTO watchalert.rule_templates (
         0,
         'Events',
         0,
-        '',
-
         JSON_OBJECT('service', '', 'scope', 0, 'tags', ''),
         JSON_OBJECT('resource', 'Pods', 'reason', 'Unhealthy', 'value', 1, 'filter', NULL, 'scope', 10),
         JSON_OBJECT('index', '', 'scope', 0, 'filter', NULL)
@@ -1978,8 +1976,6 @@ INSERT ignore INTO watchalert.rule_templates (
         0,
         'Metrics',
         0,
-        '',
-
         JSON_OBJECT('service', '', 'scope', 0, 'tags', ''),
         JSON_OBJECT('resource', '', 'reason', '', 'value', 0, 'filter', NULL, 'scope', 0),
         JSON_OBJECT('index', '', 'scope', 0, 'filter', NULL)
