@@ -81,6 +81,7 @@ func NewDBClient(dbcfg DBConfig) *gorm.DB {
 		&models.AiContentRecord{},
 		&models.Comment{},
 		&models.ApiKey{},
+		&models.AlertWebhookIntegration{},
 		&models.RecordingRuleGroup{},
 		&models.RecordingRule{},
 		&models.PrometheusTargetGroup{},

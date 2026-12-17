@@ -247,6 +247,34 @@ func PermissionsInfo() map[string]UserPermissions {
 			Key: "修改故障中心基本信息",
 			API: "/api/w8t/faultCenter/faultCenterReset",
 		},
+		"webhookIntegrationList": {
+			Key: "查看 Webhook 接入列表",
+			API: "/api/w8t/webhookIntegration/list",
+		},
+		"webhookIntegrationGet": {
+			Key: "查看 Webhook 接入详情",
+			API: "/api/w8t/webhookIntegration/get",
+		},
+		"webhookIntegrationCreate": {
+			Key: "创建 Webhook 接入",
+			API: "/api/w8t/webhookIntegration/create",
+		},
+		"webhookIntegrationUpdate": {
+			Key: "更新 Webhook 接入",
+			API: "/api/w8t/webhookIntegration/update",
+		},
+		"webhookIntegrationDelete": {
+			Key: "删除 Webhook 接入",
+			API: "/api/w8t/webhookIntegration/delete",
+		},
+		"webhookIntegrationChangeStatus": {
+			Key: "修改 Webhook 接入状态",
+			API: "/api/w8t/webhookIntegration/changeStatus",
+		},
+		"webhookIntegrationRotateToken": {
+			Key: "轮换 Webhook 接入 Token",
+			API: "/api/w8t/webhookIntegration/rotateToken",
+		},
 		"listComments": {
 			Key: "查看评论列表",
 			API: "/api/w8t/event/listComments",

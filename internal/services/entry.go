@@ -40,6 +40,7 @@ var (
 	RecordingRuleService      InterRecordingRuleService
 	RecordingRuleGroupService InterRecordingRuleGroupService
 	PrometheusService         InterPrometheusService
+	WebhookIntegrationService InterWebhookIntegrationService
 )
 
 func NewServices(ctx *ctx.Context) {
@@ -76,4 +77,5 @@ func NewServices(ctx *ctx.Context) {
 	RecordingRuleService = newInterRecordingRuleService(ctx)
 	RecordingRuleGroupService = newInterRecordingRuleGroupService(ctx)
 	PrometheusService = newInterPrometheusService(ctx)
+	WebhookIntegrationService = newInterWebhookIntegrationService(ctx)
 }
