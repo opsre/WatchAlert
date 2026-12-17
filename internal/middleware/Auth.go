@@ -92,14 +92,21 @@ func IsTokenValid(ctx *ctx.Context, tokenStr string) bool {
 
 }
 
-// IsApiKeyValid 验证API密钥的有效性
+// IsApiKeyValid 验证 API 密钥及真实属主，无法确认属主时拒绝认证。
 func IsApiKeyValid(ctx *ctx.Context, apiKey string) (string, bool) {
-	// 查询数据库中是否存在该API密钥
 	apiKeyModel, exists, err := ctx.DB.ApiKey().GetByKey(apiKey)
-	if err != nil || !exists {
-		return "无效的API密钥", false
+	if err != nil || !exists || apiKeyModel.UserId == "" {
+		return "", false
 	}
 
-	// 返回用户ID和成功标志
-	return apiKeyModel.UserId, true
+	user, userExists, err := ctx.DB.User().GetByUserID(apiKeyModel.UserId)
+	if err != nil {
+		logc.Errorf(ctx.Ctx, "查询 API Key 属主失败, uid=%s, err=%v", apiKeyModel.UserId, err)
+		return "", false
+	}
+	if !userExists {
+		return "", false
+	}
+
+	return user.UserId, true
 }

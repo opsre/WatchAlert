@@ -20,6 +20,7 @@ type (
 	InterUserRepo interface {
 		List(query, joinDuty string) ([]models.Member, error)
 		Get(userId, username, email, phone string) (models.Member, bool, error)
+		GetByUserID(userId string) (models.Member, bool, error)
 		GetUserByRole(role string) ([]models.Member, error)
 		Create(r models.Member) error
 		Update(r models.Member) error
@@ -81,6 +82,24 @@ func (ur UserRepo) Get(userId, username, email, phone string) (models.Member, bo
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return data, false, fmt.Errorf("用户不存在")
+		}
+		return data, false, err
+	}
+
+	return data, true, nil
+}
+
+// GetByUserID 严格按用户 ID 查询，认证场景不允许空 ID 或将其他用户误认为属主。
+func (ur UserRepo) GetByUserID(userId string) (models.Member, bool, error) {
+	var data models.Member
+	if userId == "" {
+		return data, false, fmt.Errorf("用户ID不能为空")
+	}
+
+	err := ur.db.Model(models.Member{}).Where("user_id = ?", userId).First(&data).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return data, false, nil
 		}
 		return data, false, err
 	}
