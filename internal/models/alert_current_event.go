@@ -50,7 +50,8 @@ type AlertCurEvent struct {
 	FaultCenterId        string                 `json:"faultCenterId"`
 	FaultCenter          FaultCenter            `json:"faultCenter" gorm:"-"`
 	ConfirmState         ConfirmState           `json:"confirmState" gorm:"-"`
-	Status               AlertStatus            `json:"status" gorm:"-"` // 事件状态
+	Status               AlertStatus            `json:"status" gorm:"-"`                    // 事件状态
+	SourceEventTime      int64                  `json:"sourceEventTime,omitempty" gorm:"-"` // 外部来源事件时间，用于 webhook 乱序判断
 }
 
 type ConfirmState struct {

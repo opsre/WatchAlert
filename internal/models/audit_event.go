@@ -89,6 +89,19 @@ var AuditEventMap = map[string]string{
 	"/api/w8t/faultCenter/faultCenterDelete": "删除故障中心",
 	"/api/w8t/faultCenter/faultCenterReset":  "修改故障中心基本信息",
 
+	// ========== Webhook 接入相关 ==========
+	"/api/w8t/webhookIntegration/create":       "创建 Webhook 接入",
+	"/api/w8t/webhookIntegration/update":       "更新 Webhook 接入",
+	"/api/w8t/webhookIntegration/delete":       "删除 Webhook 接入",
+	"/api/w8t/webhookIntegration/changeStatus": "修改 Webhook 接入状态",
+	"/api/w8t/webhookIntegration/rotateToken":  "轮换 Webhook 接入 Token",
+	"/api/w8t/webhookIntegration/startSample":  "开启 Webhook 在线样例采集",
+	"/api/w8t/webhookIntegration/stopSample":   "停止 Webhook 在线样例采集",
+	"/api/w8t/webhookMappingTemplate/create":   "创建 Webhook 映射模板",
+	"/api/w8t/webhookMappingTemplate/update":   "更新 Webhook 映射模板",
+	"/api/w8t/webhookMappingTemplate/delete":   "删除 Webhook 映射模板",
+	"/api/w8t/webhookMappingTemplate/copy":     "复制 Webhook 映射模板",
+
 	// ========== 用户角色相关 ==========
 	"/api/w8t/role/roleCreate": "创建用户角色",
 	"/api/w8t/role/roleUpdate": "更新用户角色",
@@ -128,11 +141,11 @@ var AuditEventMap = map[string]string{
 	"/api/w8t/ai/chat": "AI对话",
 
 	// ========== 服务发现相关 ==========
-	"/api/w8t/prometheus/targetGroupCreate": "创建服务组",
-	"/api/w8t/prometheus/targetGroupUpdate": "更新服务组",
-	"/api/w8t/prometheus/targetGroupDelete": "删除服务组",
-	"/api/w8t/prometheus/targetCreate":     "创建服务",
-	"/api/w8t/prometheus/targetUpdate":     "更新服务",
-	"/api/w8t/prometheus/targetDelete":     "删除服务",
+	"/api/w8t/prometheus/targetGroupCreate":     "创建服务组",
+	"/api/w8t/prometheus/targetGroupUpdate":     "更新服务组",
+	"/api/w8t/prometheus/targetGroupDelete":     "删除服务组",
+	"/api/w8t/prometheus/targetCreate":          "创建服务",
+	"/api/w8t/prometheus/targetUpdate":          "更新服务",
+	"/api/w8t/prometheus/targetDelete":          "删除服务",
 	"/api/w8t/prometheus/targetVersionRollback": "回滚服务版本",
 }
