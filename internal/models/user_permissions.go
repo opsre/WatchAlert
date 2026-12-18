@@ -275,6 +275,46 @@ func PermissionsInfo() map[string]UserPermissions {
 			Key: "轮换 Webhook 接入 Token",
 			API: "/api/w8t/webhookIntegration/rotateToken",
 		},
+		"webhookIntegrationStartSample": {
+			Key: "开启 Webhook 在线样例采集",
+			API: "/api/w8t/webhookIntegration/startSample",
+		},
+		"webhookIntegrationStopSample": {
+			Key: "停止 Webhook 在线样例采集",
+			API: "/api/w8t/webhookIntegration/stopSample",
+		},
+		"webhookIntegrationGetSample": {
+			Key: "查看 Webhook 在线样例",
+			API: "/api/w8t/webhookIntegration/getSample",
+		},
+		"webhookMappingTemplateList": {
+			Key: "查看 Webhook 映射模板列表",
+			API: "/api/w8t/webhookMappingTemplate/list",
+		},
+		"webhookMappingTemplateGet": {
+			Key: "查看 Webhook 映射模板详情",
+			API: "/api/w8t/webhookMappingTemplate/get",
+		},
+		"webhookMappingTemplateCreate": {
+			Key: "创建 Webhook 映射模板",
+			API: "/api/w8t/webhookMappingTemplate/create",
+		},
+		"webhookMappingTemplateUpdate": {
+			Key: "更新 Webhook 映射模板",
+			API: "/api/w8t/webhookMappingTemplate/update",
+		},
+		"webhookMappingTemplateDelete": {
+			Key: "删除 Webhook 映射模板",
+			API: "/api/w8t/webhookMappingTemplate/delete",
+		},
+		"webhookMappingTemplateCopy": {
+			Key: "复制 Webhook 映射模板",
+			API: "/api/w8t/webhookMappingTemplate/copy",
+		},
+		"webhookMappingTemplatePreview": {
+			Key: "预览 Webhook 映射结果",
+			API: "/api/w8t/webhookMappingTemplate/preview",
+		},
 		"listComments": {
 			Key: "查看评论列表",
 			API: "/api/w8t/event/listComments",

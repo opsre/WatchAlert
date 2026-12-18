@@ -22,6 +22,8 @@ func (webhookIntegrationController) API(gin *gin.RouterGroup) {
 		write.POST("delete", WebhookIntegrationController.Delete)
 		write.POST("changeStatus", WebhookIntegrationController.ChangeStatus)
 		write.POST("rotateToken", WebhookIntegrationController.RotateToken)
+		write.POST("startSample", WebhookIntegrationController.StartSample)
+		write.POST("stopSample", WebhookIntegrationController.StopSample)
 	}
 
 	read := gin.Group("webhookIntegration")
@@ -29,6 +31,7 @@ func (webhookIntegrationController) API(gin *gin.RouterGroup) {
 	{
 		read.GET("list", WebhookIntegrationController.List)
 		read.GET("get", WebhookIntegrationController.Get)
+		read.GET("getSample", WebhookIntegrationController.GetSample)
 	}
 }
 
@@ -90,6 +93,42 @@ func (webhookIntegrationController) RotateToken(ctx *gin.Context) {
 	r.TenantId = ctx.GetString(middleware.TenantIDHeaderKey)
 	Service(ctx, func() (interface{}, interface{}) {
 		return services.WebhookIntegrationService.RotateToken(r)
+	})
+}
+
+func (webhookIntegrationController) StartSample(ctx *gin.Context) {
+	r := new(types.RequestWebhookIntegrationSampleStart)
+	BindJson(ctx, r)
+	if ctx.IsAborted() {
+		return
+	}
+	r.TenantId = ctx.GetString(middleware.TenantIDHeaderKey)
+	Service(ctx, func() (interface{}, interface{}) {
+		return services.WebhookIntegrationService.StartSample(r)
+	})
+}
+
+func (webhookIntegrationController) StopSample(ctx *gin.Context) {
+	r := new(types.RequestWebhookIntegrationQuery)
+	BindJson(ctx, r)
+	if ctx.IsAborted() {
+		return
+	}
+	r.TenantId = ctx.GetString(middleware.TenantIDHeaderKey)
+	Service(ctx, func() (interface{}, interface{}) {
+		return services.WebhookIntegrationService.StopSample(r)
+	})
+}
+
+func (webhookIntegrationController) GetSample(ctx *gin.Context) {
+	r := new(types.RequestWebhookIntegrationQuery)
+	BindQuery(ctx, r)
+	if ctx.IsAborted() {
+		return
+	}
+	r.TenantId = ctx.GetString(middleware.TenantIDHeaderKey)
+	Service(ctx, func() (interface{}, interface{}) {
+		return services.WebhookIntegrationService.GetSample(r)
 	})
 }
 

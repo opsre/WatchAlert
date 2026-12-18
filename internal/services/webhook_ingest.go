@@ -3,6 +3,7 @@ package services
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -12,9 +13,11 @@ import (
 	"watchAlert/pkg/tools"
 
 	"github.com/go-redis/redis"
+	"github.com/zeromicro/go-zero/core/logc"
 )
 
 const (
+	webhookMaxRequestBodyBytes = 1 << 20
 	webhookMaxAlertsPerRequest = 100
 	webhookMaxRequestsPerMin   = 60
 	webhookLockWait            = 3 * time.Second
@@ -24,97 +27,67 @@ const (
 )
 
 type normalizedWebhookAlert struct {
-	name        string
-	status      string
-	fingerprint string
-	severity    string
-	labels      map[string]string
-	annotations string
-	startsAt    int64
-	endsAt      int64
+	name          string
+	status        string
+	fingerprint   string
+	severity      string
+	sourceType    string
+	labels        map[string]string
+	annotationMap map[string]string
+	annotations   string
+	startsAt      int64
+	endsAt        int64
 }
 
 func (s webhookIntegrationService) Ingest(integration models.AlertWebhookIntegration, req interface{}) (interface{}, interface{}) {
-	if integration.Source != models.WebhookSourceGeneric {
-		return nil, fmt.Errorf("不支持的 webhook 来源: %s", integration.Source)
+	raw, ok := req.(json.RawMessage)
+	if !ok {
+		return nil, fmt.Errorf("webhook 请求体必须是 JSON")
 	}
-	r := req.(*types.RequestWebhookIngest)
-	if r.Version != "v1" {
-		return nil, fmt.Errorf("上报版本仅支持 v1")
-	}
-	if len(r.Alerts) == 0 || len(r.Alerts) > webhookMaxAlertsPerRequest {
-		return nil, fmt.Errorf("alerts 数量必须为 1～100")
-	}
+	normalizeLegacyWebhookIntegration(&integration)
 	if err := s.allowWebhookRequest(integration.ID); err != nil {
 		return nil, err
 	}
+	template, err := s.getWebhookMappingTemplate(integration.TenantId, integration.MappingTemplateId)
+	if err != nil {
+		return nil, err
+	}
+	results, err := transformWebhookPayload(template.SourceType, integration.Name, integration.DefaultSeverity, template.Config, raw, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := webhookMappingResultsError(results); err != nil {
+		return nil, err
+	}
+	s.logWebhookTruncatedAlerts(integration, template, raw)
 
 	now := time.Now()
-	alerts := make([]normalizedWebhookAlert, 0, len(r.Alerts))
-	for _, item := range r.Alerts {
-		alert, err := normalizeWebhookAlert(item, integration.DefaultSeverity, now)
-		if err != nil {
-			return nil, err
-		}
-		alerts = append(alerts, alert)
+	alerts := make([]normalizedWebhookAlert, 0, len(results))
+	for _, result := range results {
+		alerts = append(alerts, result.alert)
 	}
-
-	result := types.ResponseWebhookIngest{}
+	response := types.ResponseWebhookIngest{}
 	for _, alert := range alerts {
 		accepted, err := s.ingestWebhookAlert(integration, alert, now.Unix())
 		if err != nil {
 			return nil, err
 		}
 		if accepted {
-			result.Accepted++
+			response.Accepted++
 		} else {
-			result.Ignored++
+			response.Ignored++
 		}
 	}
-	return result, nil
+	return response, nil
 }
 
-func normalizeWebhookAlert(item types.RequestWebhookAlert, defaultSeverity string, now time.Time) (normalizedWebhookAlert, error) {
-	var result normalizedWebhookAlert
-	result.name = strings.TrimSpace(item.Name)
-	result.status = strings.ToLower(strings.TrimSpace(item.Status))
-	result.fingerprint = strings.TrimSpace(item.Fingerprint)
-	if result.name == "" || len(result.name) > 256 {
-		return result, fmt.Errorf("告警名称长度必须为 1～256 个字符")
+func (s webhookIntegrationService) logWebhookTruncatedAlerts(integration models.AlertWebhookIntegration, template models.AlertWebhookMappingTemplate, raw []byte) {
+	var payload struct {
+		TruncatedAlerts int64 `json:"truncatedAlerts"`
 	}
-	if result.fingerprint == "" || len(result.fingerprint) > 256 {
-		return result, fmt.Errorf("fingerprint 长度必须为 1～256 个字符")
+	if err := json.Unmarshal(raw, &payload); err == nil && payload.TruncatedAlerts > 0 {
+		logc.Infof(s.ctx.Ctx, "Webhook 存在截断告警: integration=%s, template=%s, truncated=%d", integration.ID, template.ID, payload.TruncatedAlerts)
 	}
-	if result.status != "firing" && result.status != "resolved" {
-		return result, fmt.Errorf("告警 %s 的 status 仅支持 firing 或 resolved", result.name)
-	}
-
-	severity, err := normalizeWebhookSeverity(item.Severity, defaultSeverity)
-	if err != nil {
-		return result, err
-	}
-	result.severity = severity
-	if err := validateWebhookStringMap(item.Labels, 50, 1024); err != nil {
-		return result, fmt.Errorf("labels 校验失败: %v", err)
-	}
-	if err := validateWebhookStringMap(item.Annotations, 20, 4096); err != nil {
-		return result, fmt.Errorf("annotations 校验失败: %v", err)
-	}
-	result.labels = item.Labels
-	result.annotations = formatWebhookAnnotations(item.Annotations)
-
-	result.startsAt, err = parseWebhookTimestamp(item.StartsAt, now)
-	if err != nil {
-		return result, fmt.Errorf("startsAt 格式错误: %v", err)
-	}
-	result.endsAt, err = parseWebhookTimestamp(item.EndsAt, now)
-	if err != nil {
-		return result, fmt.Errorf("endsAt 格式错误: %v", err)
-	}
-	if result.startsAt > 0 && result.endsAt > 0 && result.endsAt < result.startsAt {
-		return result, fmt.Errorf("endsAt 不能早于 startsAt")
-	}
-	return result, nil
 }
 
 func validateWebhookStringMap(values map[string]string, maxEntries, maxValueLength int) error {
@@ -143,21 +116,6 @@ func formatWebhookAnnotations(values map[string]string) string {
 		parts = append(parts, fmt.Sprintf("%s: %s", key, values[key]))
 	}
 	return strings.Join(parts, "\n")
-}
-
-func parseWebhookTimestamp(value string, now time.Time) (int64, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return 0, nil
-	}
-	parsed, err := time.Parse(time.RFC3339, value)
-	if err != nil {
-		return 0, err
-	}
-	if parsed.After(now.Add(webhookMaxFutureSkew)) {
-		return 0, fmt.Errorf("时间不能晚于当前时间 5 分钟以上")
-	}
-	return parsed.Unix(), nil
 }
 
 func (s webhookIntegrationService) ingestWebhookAlert(integration models.AlertWebhookIntegration, alert normalizedWebhookAlert, receivedAt int64) (bool, error) {
@@ -283,14 +241,14 @@ func buildWebhookEvent(integration models.AlertWebhookIntegration, alert normali
 		labels[key] = value
 	}
 	labels["fingerprint"] = alert.fingerprint
-	labels["webhook_source"] = integration.Source
+	labels["webhook_source"] = alert.sourceType
 	labels["webhook_integration_id"] = integration.ID
 	return models.AlertCurEvent{
 		TenantId:         integration.TenantId,
 		EventId:          tools.RandEventID(),
 		RuleId:           webhookRuleID(integration.ID, alert.name),
 		RuleName:         alert.name,
-		DatasourceType:   "Webhook",
+		DatasourceType:   alert.sourceType,
 		DatasourceId:     integration.ID,
 		Fingerprint:      fingerprint,
 		Severity:         alert.severity,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 	"watchAlert/config"
 	"watchAlert/internal/models"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/zeromicro/go-zero/core/logc"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 )
 
@@ -82,6 +84,7 @@ func NewDBClient(dbcfg DBConfig) *gorm.DB {
 		&models.Comment{},
 		&models.ApiKey{},
 		&models.AlertWebhookIntegration{},
+		&models.AlertWebhookMappingTemplate{},
 		&models.RecordingRuleGroup{},
 		&models.RecordingRule{},
 		&models.PrometheusTargetGroup{},
@@ -100,8 +103,27 @@ func NewDBClient(dbcfg DBConfig) *gorm.DB {
 	}
 
 	initPermissionsSQL(db)
+	if err := initWebhookMappingTemplatesSQL(db); err != nil {
+		logc.Errorf(context.Background(), "failed to initialize webhook mapping templates: %s", err)
+		return nil
+	}
 
 	return db
+}
+
+func initWebhookMappingTemplatesSQL(db *gorm.DB) error {
+	now := time.Now().Unix()
+	items := models.BuiltinWebhookMappingTemplates()
+	for i := range items {
+		items[i].CreateAt = now
+		items[i].UpdateAt = now
+	}
+	return db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"tenant_id", "name", "description", "source_type", "built_in", "config", "create_by", "update_at",
+		}),
+	}).Create(&items).Error
 }
 
 // initMySQLDB 初始化 MySQL 数据库连接

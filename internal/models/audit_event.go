@@ -95,6 +95,12 @@ var AuditEventMap = map[string]string{
 	"/api/w8t/webhookIntegration/delete":       "删除 Webhook 接入",
 	"/api/w8t/webhookIntegration/changeStatus": "修改 Webhook 接入状态",
 	"/api/w8t/webhookIntegration/rotateToken":  "轮换 Webhook 接入 Token",
+	"/api/w8t/webhookIntegration/startSample":  "开启 Webhook 在线样例采集",
+	"/api/w8t/webhookIntegration/stopSample":   "停止 Webhook 在线样例采集",
+	"/api/w8t/webhookMappingTemplate/create":   "创建 Webhook 映射模板",
+	"/api/w8t/webhookMappingTemplate/update":   "更新 Webhook 映射模板",
+	"/api/w8t/webhookMappingTemplate/delete":   "删除 Webhook 映射模板",
+	"/api/w8t/webhookMappingTemplate/copy":     "复制 Webhook 映射模板",
 
 	// ========== 用户角色相关 ==========
 	"/api/w8t/role/roleCreate": "创建用户角色",

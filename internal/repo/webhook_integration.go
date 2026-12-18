@@ -14,13 +14,14 @@ type (
 	}
 
 	InterAlertWebhookIntegrationRepo interface {
-		List(tenantId, query string) ([]models.AlertWebhookIntegration, error)
+		List(tenantId, faultCenterId, query string) ([]models.AlertWebhookIntegration, error)
 		Get(tenantId, id string) (models.AlertWebhookIntegration, bool, error)
 		GetByTokenHash(tokenHash string) (models.AlertWebhookIntegration, bool, error)
 		Create(item models.AlertWebhookIntegration) error
 		Update(item models.AlertWebhookIntegration) error
 		UpdateTokenHash(tenantId, id, tokenHash string, updateAt int64) error
 		SetEnabled(tenantId, id string, enabled bool, updateAt int64) error
+		CountByMappingTemplate(tenantId, templateId string) (int64, error)
 		Delete(tenantId, id string) error
 	}
 )
@@ -29,13 +30,16 @@ func newAlertWebhookIntegrationInterface(db *gorm.DB, g InterGormDBCli) InterAle
 	return &AlertWebhookIntegrationRepo{entryRepo{db: db, g: g}}
 }
 
-func (r AlertWebhookIntegrationRepo) List(tenantId, query string) ([]models.AlertWebhookIntegration, error) {
+func (r AlertWebhookIntegrationRepo) List(tenantId, faultCenterId, query string) ([]models.AlertWebhookIntegration, error) {
 	if tenantId == "" {
 		return nil, fmt.Errorf("租户ID不能为空")
 	}
 
 	var data []models.AlertWebhookIntegration
 	db := r.db.Model(&models.AlertWebhookIntegration{}).Where("tenant_id = ?", tenantId)
+	if faultCenterId != "" {
+		db = db.Where("fault_center_id = ?", faultCenterId)
+	}
 	if query != "" {
 		keyword := "%" + query + "%"
 		db = db.Where("name LIKE ? OR id LIKE ?", keyword, keyword)
@@ -92,10 +96,12 @@ func (r AlertWebhookIntegrationRepo) Update(item models.AlertWebhookIntegration)
 			"id = ?":        item.ID,
 		},
 		Updates: map[string]interface{}{
-			"name":             item.Name,
-			"fault_center_id":  item.FaultCenterId,
-			"default_severity": item.DefaultSeverity,
-			"update_at":        item.UpdateAt,
+			"name":                item.Name,
+			"source":              item.Source,
+			"mapping_template_id": item.MappingTemplateId,
+			"fault_center_id":     item.FaultCenterId,
+			"default_severity":    item.DefaultSeverity,
+			"update_at":           item.UpdateAt,
 		},
 	})
 }
@@ -120,6 +126,16 @@ func (r AlertWebhookIntegrationRepo) SetEnabled(tenantId, id string, enabled boo
 		},
 		Updates: map[string]interface{}{"enabled": enabled, "update_at": updateAt},
 	})
+}
+
+func (r AlertWebhookIntegrationRepo) CountByMappingTemplate(tenantId, templateId string) (int64, error) {
+	if tenantId == "" || templateId == "" {
+		return 0, fmt.Errorf("租户ID和映射模板ID不能为空")
+	}
+	var count int64
+	err := r.db.Model(&models.AlertWebhookIntegration{}).
+		Where("tenant_id = ? AND mapping_template_id = ?", tenantId, templateId).Count(&count).Error
+	return count, err
 }
 
 func (r AlertWebhookIntegrationRepo) Delete(tenantId, id string) error {

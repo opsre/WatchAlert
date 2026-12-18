@@ -1,11 +1,11 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"watchAlert/internal/middleware"
 	"watchAlert/internal/models"
 	"watchAlert/internal/services"
-	"watchAlert/internal/types"
 
 	"github.com/gin-gonic/gin"
 )
@@ -16,9 +16,9 @@ type webhookController struct{}
 
 var WebhookController = new(webhookController)
 
-func (webhookController) Ingest(ctx *gin.Context) {
+func (webhookController) CaptureSample(ctx *gin.Context) {
 	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, webhookMaxRequestBody)
-	r := new(types.RequestWebhookIngest)
+	r := new(json.RawMessage)
 	BindJson(ctx, r)
 	if ctx.IsAborted() {
 		return
@@ -29,6 +29,23 @@ func (webhookController) Ingest(ctx *gin.Context) {
 	}
 	integration := value.(models.AlertWebhookIntegration)
 	Service(ctx, func() (interface{}, interface{}) {
-		return services.WebhookIntegrationService.Ingest(integration, r)
+		return services.WebhookIntegrationService.CaptureSample(integration, *r)
+	})
+}
+
+func (webhookController) Ingest(ctx *gin.Context) {
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, webhookMaxRequestBody)
+	r := new(json.RawMessage)
+	BindJson(ctx, r)
+	if ctx.IsAborted() {
+		return
+	}
+	value, exists := ctx.Get(middleware.WebhookIntegrationContextKey)
+	if !exists {
+		return
+	}
+	integration := value.(models.AlertWebhookIntegration)
+	Service(ctx, func() (interface{}, interface{}) {
+		return services.WebhookIntegrationService.Ingest(integration, *r)
 	})
 }

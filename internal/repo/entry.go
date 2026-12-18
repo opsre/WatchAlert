@@ -40,6 +40,7 @@ type (
 		Comment() InterCommentRepo
 		ApiKey() InterApiKeyRepo
 		AlertWebhookIntegration() InterAlertWebhookIntegrationRepo
+		AlertWebhookMappingTemplate() InterAlertWebhookMappingTemplateRepo
 		RecordingRule() InterRecordingRuleRepo
 		RecordingRuleGroup() InterRecordingRuleGroupRepo
 		PrometheusTargetGroup() InterPrometheusTargetGroupRepo
@@ -98,6 +99,9 @@ func (e *entryRepo) Comment() InterCommentRepo         { return newCommentInterf
 func (e *entryRepo) ApiKey() InterApiKeyRepo           { return newApiKeyInterface(e.db, e.g) }
 func (e *entryRepo) AlertWebhookIntegration() InterAlertWebhookIntegrationRepo {
 	return newAlertWebhookIntegrationInterface(e.db, e.g)
+}
+func (e *entryRepo) AlertWebhookMappingTemplate() InterAlertWebhookMappingTemplateRepo {
+	return newAlertWebhookMappingTemplateInterface(e.db, e.g)
 }
 func (e *entryRepo) RecordingRule() InterRecordingRuleRepo {
 	return newRecordingRuleInterface(e.db, e.g)

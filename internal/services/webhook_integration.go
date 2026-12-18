@@ -25,6 +25,10 @@ type (
 		Get(req interface{}) (interface{}, interface{})
 		ChangeStatus(req interface{}) (interface{}, interface{})
 		RotateToken(req interface{}) (interface{}, interface{})
+		StartSample(req interface{}) (interface{}, interface{})
+		StopSample(req interface{}) (interface{}, interface{})
+		GetSample(req interface{}) (interface{}, interface{})
+		CaptureSample(integration models.AlertWebhookIntegration, req interface{}) (interface{}, interface{})
 		Ingest(integration models.AlertWebhookIntegration, req interface{}) (interface{}, interface{})
 	}
 )
@@ -35,11 +39,15 @@ func newInterWebhookIntegrationService(ctx *ctx.Context) InterWebhookIntegration
 
 func (s webhookIntegrationService) Create(req interface{}) (interface{}, interface{}) {
 	r := req.(*types.RequestWebhookIntegrationCreate)
-	name, source, severity, err := validateWebhookIntegrationConfig(r.TenantId, r.Name, r.Source, r.DefaultSeverity)
+	name, severity, err := validateWebhookIntegrationConfig(r.TenantId, r.Name, r.DefaultSeverity)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.validateWebhookFaultCenter(r.TenantId, r.FaultCenterId); err != nil {
+		return nil, err
+	}
+	template, err := s.getWebhookMappingTemplate(r.TenantId, r.MappingTemplateId)
+	if err != nil {
 		return nil, err
 	}
 
@@ -53,22 +61,23 @@ func (s webhookIntegrationService) Create(req interface{}) (interface{}, interfa
 		enabled = *r.Enabled
 	}
 	item := models.AlertWebhookIntegration{
-		ID:              "whi-" + tools.RandId(),
-		TenantId:        r.TenantId,
-		Name:            name,
-		Source:          source,
-		TokenHash:       tokenHash,
-		FaultCenterId:   r.FaultCenterId,
-		DefaultSeverity: severity,
-		Enabled:         enabled,
-		CreateBy:        r.CreateBy,
-		CreateAt:        now,
-		UpdateAt:        now,
+		ID:                "whi-" + tools.RandId(),
+		TenantId:          r.TenantId,
+		Name:              name,
+		Source:            template.SourceType,
+		MappingTemplateId: template.ID,
+		TokenHash:         tokenHash,
+		FaultCenterId:     r.FaultCenterId,
+		DefaultSeverity:   severity,
+		Enabled:           enabled,
+		CreateBy:          r.CreateBy,
+		CreateAt:          now,
+		UpdateAt:          now,
 	}
 	if err := s.ctx.DB.AlertWebhookIntegration().Create(item); err != nil {
 		return nil, err
 	}
-	return types.ResponseWebhookIntegrationToken{ID: item.ID, Token: token}, nil
+	return types.ResponseWebhookIntegrationToken{ID: item.ID, Token: token, MappingTemplateId: item.MappingTemplateId}, nil
 }
 
 func (s webhookIntegrationService) Update(req interface{}) (interface{}, interface{}) {
@@ -77,15 +86,25 @@ func (s webhookIntegrationService) Update(req interface{}) (interface{}, interfa
 	if err != nil {
 		return nil, err
 	}
-	name, _, severity, err := validateWebhookIntegrationConfig(r.TenantId, r.Name, item.Source, r.DefaultSeverity)
+	name, severity, err := validateWebhookIntegrationConfig(r.TenantId, r.Name, r.DefaultSeverity)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.validateWebhookFaultCenter(r.TenantId, r.FaultCenterId); err != nil {
 		return nil, err
 	}
+	templateId := r.MappingTemplateId
+	if strings.TrimSpace(templateId) == "" {
+		templateId = item.MappingTemplateId
+	}
+	template, err := s.getWebhookMappingTemplate(r.TenantId, templateId)
+	if err != nil {
+		return nil, err
+	}
 
 	item.Name = name
+	item.Source = template.SourceType
+	item.MappingTemplateId = template.ID
 	item.FaultCenterId = r.FaultCenterId
 	item.DefaultSeverity = severity
 	item.UpdateAt = time.Now().Unix()
@@ -108,9 +127,12 @@ func (s webhookIntegrationService) Delete(req interface{}) (interface{}, interfa
 
 func (s webhookIntegrationService) List(req interface{}) (interface{}, interface{}) {
 	r := req.(*types.RequestWebhookIntegrationQuery)
-	items, err := s.ctx.DB.AlertWebhookIntegration().List(r.TenantId, strings.TrimSpace(r.Query))
+	items, err := s.ctx.DB.AlertWebhookIntegration().List(r.TenantId, strings.TrimSpace(r.FaultCenterId), strings.TrimSpace(r.Query))
 	if err != nil {
 		return nil, err
+	}
+	for i := range items {
+		normalizeLegacyWebhookIntegration(&items[i])
 	}
 	return items, nil
 }
@@ -148,7 +170,7 @@ func (s webhookIntegrationService) RotateToken(req interface{}) (interface{}, in
 	if err := s.ctx.DB.AlertWebhookIntegration().UpdateTokenHash(item.TenantId, item.ID, tokenHash, time.Now().Unix()); err != nil {
 		return nil, err
 	}
-	return types.ResponseWebhookIntegrationToken{ID: item.ID, Token: token}, nil
+	return types.ResponseWebhookIntegrationToken{ID: item.ID, Token: token, MappingTemplateId: item.MappingTemplateId}, nil
 }
 
 func (s webhookIntegrationService) getWebhookIntegration(tenantId, id string) (models.AlertWebhookIntegration, error) {
@@ -158,6 +180,21 @@ func (s webhookIntegrationService) getWebhookIntegration(tenantId, id string) (m
 	}
 	if !exists {
 		return item, fmt.Errorf("接入配置不存在")
+	}
+	normalizeLegacyWebhookIntegration(&item)
+	return item, nil
+}
+
+func (s webhookIntegrationService) getWebhookMappingTemplate(tenantId, templateId string) (models.AlertWebhookMappingTemplate, error) {
+	if strings.TrimSpace(templateId) == "" {
+		templateId = models.WebhookMappingTemplateGenericV1ID
+	}
+	item, exists, err := s.ctx.DB.AlertWebhookMappingTemplate().GetVisible(tenantId, templateId)
+	if err != nil {
+		return item, err
+	}
+	if !exists {
+		return item, fmt.Errorf("映射模板不存在或不属于当前租户")
 	}
 	return item, nil
 }
@@ -176,26 +213,28 @@ func (s webhookIntegrationService) validateWebhookFaultCenter(tenantId, faultCen
 	return nil
 }
 
-func validateWebhookIntegrationConfig(tenantId, name, source, severity string) (string, string, string, error) {
+func validateWebhookIntegrationConfig(tenantId, name, severity string) (string, string, error) {
 	if strings.TrimSpace(tenantId) == "" {
-		return "", "", "", fmt.Errorf("租户ID不能为空")
+		return "", "", fmt.Errorf("租户ID不能为空")
 	}
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > webhookIntegrationNameMaxLength {
-		return "", "", "", fmt.Errorf("接入名称长度必须为 1～128 个字符")
-	}
-	source = strings.TrimSpace(source)
-	if source == "" {
-		source = models.WebhookSourceGeneric
-	}
-	if source != models.WebhookSourceGeneric {
-		return "", "", "", fmt.Errorf("当前仅支持 generic 接入")
+		return "", "", fmt.Errorf("接入名称长度必须为 1～128 个字符")
 	}
 	severity, err := normalizeWebhookSeverity(severity, "P2")
 	if err != nil {
-		return "", "", "", err
+		return "", "", err
 	}
-	return name, source, severity, nil
+	return name, severity, nil
+}
+
+func normalizeLegacyWebhookIntegration(item *models.AlertWebhookIntegration) {
+	if item.MappingTemplateId == "" {
+		item.MappingTemplateId = models.WebhookMappingTemplateGenericV1ID
+	}
+	if item.Source == "" {
+		item.Source = models.WebhookSourceGeneric
+	}
 }
 
 func normalizeWebhookSeverity(value, defaultValue string) (string, error) {
