@@ -180,10 +180,7 @@ func (s webhookIntegrationService) fireWebhookAlert(integration models.AlertWebh
 
 	event := buildWebhookEvent(integration, alert, fingerprint, eventTime, receivedAt)
 	if current.Fingerprint == "" {
-		event.Status = models.StatePreAlert
-		if err := event.TransitionStatus(models.StateAlerting); err != nil {
-			return false, err
-		}
+		event.Status = models.StateAlerting
 		event.FirstTriggerTime = eventTime
 	} else {
 		event.EventId = current.EventId
@@ -199,10 +196,7 @@ func (s webhookIntegrationService) fireWebhookAlert(integration models.AlertWebh
 		case models.StateAlerting, models.StateMuting, models.StateProcessing, models.StateSuppression:
 			// 重复触发只更新事件内容，保留认领、静默和抑制状态。
 		default:
-			event.Status = models.StatePreAlert
-			if err := event.TransitionStatus(models.StateAlerting); err != nil {
-				return false, err
-			}
+			event.Status = models.StateAlerting
 		}
 	}
 	event.FaultCenter = s.ctx.Redis.FaultCenter().GetFaultCenterInfo(models.BuildFaultCenterInfoCacheKey(event.TenantId, event.FaultCenterId))
