@@ -60,8 +60,11 @@ func Router(engine *gin.Engine) {
 		oidc := v1.Group("oidc")
 		{
 			oidc.GET("oidcInfo", api.SystemController.GetOidcInfo)
+			oidc.GET("authorize", api.SystemController.Authorize)
 			oidc.GET("callback", api.SystemController.CallBack)
+			oidc.POST("callback", api.SystemController.CallBack)
 			oidc.GET("token", api.SystemController.CookieConvertToken)
+			oidc.POST("logout", api.SystemController.Logout)
 		}
 	}
 }
