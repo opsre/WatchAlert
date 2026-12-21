@@ -38,7 +38,7 @@ type TokenRequest struct {
 }
 
 func GetOpenIDConfiguration(upper string) (*types.RespOpenIDConfiguration, error) {
-	resp, err := tools.Get(nil, resolveDiscoveryURL(upper), 10)
+	resp, err := tools.GetWithTransport(nil, resolveDiscoveryURL(upper), 10, oidcTransport)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func GetOauthToken(cfg *types.RespOpenIDConfiguration, request TokenRequest) (*t
 		form.Set("client_id", request.ClientID)
 	}
 
-	resp, err := tools.Post(header, cfg.TokenEndpoint, bytes.NewReader([]byte(form.Encode())), 10)
+	resp, err := tools.PostWithTransport(header, cfg.TokenEndpoint, bytes.NewReader([]byte(form.Encode())), 10, oidcTransport)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func GetCurrentUser(userInfoUrl, token string) (*types.RespOidcUserInfo, error) 
 		return nil, fmt.Errorf("OIDC Discovery 缺少 userinfo_endpoint")
 	}
 	header := map[string]string{"Authorization": "Bearer " + token}
-	resp, err := tools.Get(header, userInfoUrl, 10)
+	resp, err := tools.GetWithTransport(header, userInfoUrl, 10, oidcTransport)
 	if err != nil {
 		return nil, err
 	}
