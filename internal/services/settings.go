@@ -28,6 +28,14 @@ func newInterSettingService(ctx *ctx.Context) InterSettingService {
 func (a settingService) Save(req interface{}) (interface{}, interface{}) {
 	r := req.(*models.Settings)
 
+	if r.OidcConfig.ClientSecret == "" && r.OidcConfig.TokenAuthMethod != "none" && a.ctx.DB.Setting().Check() {
+		current, err := a.ctx.DB.Setting().Get()
+		if err != nil {
+			return nil, err
+		}
+		r.OidcConfig.ClientSecret = current.OidcConfig.ClientSecret
+	}
+
 	if a.ctx.DB.Setting().Check() {
 		err := a.ctx.DB.Setting().Update(*r)
 		if err != nil {
