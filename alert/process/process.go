@@ -2,6 +2,7 @@ package process
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -98,40 +99,31 @@ func pushEventToFaultCenter(ctx *ctx.Context, event *models.AlertCurEvent, targe
 
 // NotInTheEffectiveTime 判断是否不在生效时间内
 func NotInTheEffectiveTime(et models.EffectiveTime) bool {
+	return !inEffectiveTime(et, time.Now())
+}
+
+// inEffectiveTime 判断指定时间是否在生效时间内
+func inEffectiveTime(et models.EffectiveTime, now time.Time) bool {
 	// 如果没有配置有效星期，则认为始终有效
 	if len(et.Week) == 0 {
-		return false
-	}
-
-	// 当前日期
-	currentTime := time.Now()
-	currentWeekday := tools.TimeTransformToWeek(currentTime)
-
-	// 检查当前星期是否在有效范围内
-	var isInValidWeekday bool
-	for _, weekday := range et.Week {
-		if currentWeekday == weekday {
-			isInValidWeekday = true
-			break
-		}
-	}
-
-	// 如果当前星期不在有效范围内，直接返回 true
-	if !isInValidWeekday {
 		return true
 	}
 
+	isToday := slices.Contains(et.Week, tools.TimeTransformToWeek(now))
+
 	// 如果开始时间和结束时间都为0，表示全天有效
 	if et.StartTime == 0 && et.EndTime == 0 {
-		return false
+		return isToday
 	}
 
-	// 检查当前时间是否在指定的时间段内
-	currentTimeSeconds := tools.TimeTransformToSeconds(currentTime)
-	isInValidTimeRange := currentTimeSeconds >= et.StartTime && currentTimeSeconds <= et.EndTime
+	seconds := tools.TimeTransformToSeconds(now)
+	if et.StartTime <= et.EndTime {
+		return isToday && seconds >= et.StartTime && seconds <= et.EndTime
+	}
 
-	// 返回是否 不在有效时间范围内的结果
-	return !isInValidTimeRange
+	// 开始时间大于结束时间表示跨天（如 22:00 ~ 06:00），零点之后的部分属于前一天的时间段
+	isYesterday := slices.Contains(et.Week, tools.TimeTransformToWeek(now.AddDate(0, 0, -1)))
+	return isToday && seconds >= et.StartTime || isYesterday && seconds <= et.EndTime
 }
 
 // RecordAlertHisEvent 记录历史告警
