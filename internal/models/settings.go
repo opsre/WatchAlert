@@ -8,6 +8,7 @@ import (
 const (
 	SettingSystemAuth = 0
 	SettingLdapAuth   = 1
+	SettingOidcAuth   = 2
 )
 
 type Settings struct {
@@ -134,11 +135,13 @@ type LdapConfig struct {
 }
 
 type OidcConfig struct {
-	ClientID     string `json:"clientID"`
-	ClientSecret string `json:"clientSecret"`
-	UpperURI     string `json:"upperURI"`
-	RedirectURI  string `json:"redirectURI"`
-	Domain       string `json:"domain"`
+	ClientID        string `json:"clientID"`
+	ClientSecret    string `json:"clientSecret"`
+	UpperURI        string `json:"upperURI"`
+	RedirectURI     string `json:"redirectURI"`
+	Domain          string `json:"domain"`
+	Scope           string `json:"scope"`
+	TokenAuthMethod string `json:"tokenAuthMethod"`
 }
 
 func (a AiConfig) GetEnable() bool {

@@ -3,7 +3,10 @@ package types
 const OidcPassword = "watchAlert"
 
 type RequestOidcCodeQuery struct {
-	Code string `json:"code" form:"code"`
+	Code             string `json:"code" form:"code"`
+	State            string `json:"state" form:"state"`
+	Error            string `json:"error" form:"error"`
+	ErrorDescription string `json:"error_description" form:"error_description"`
 }
 
 type OidcInfo struct {
@@ -14,8 +17,11 @@ type OidcInfo struct {
 }
 
 type OauthToken struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
+	AccessToken      string `json:"access_token"`
+	RefreshToken     string `json:"refresh_token"`
+	IDToken          string `json:"id_token"`
+	Error            string `json:"error"`
+	ErrorDescription string `json:"error_description"`
 }
 
 type RespOpenIDConfiguration struct {
@@ -43,8 +49,12 @@ type RespOidcUserInfo struct {
 		Nickname    string        `json:"nickname"`
 		PhoneNum    string        `json:"phone_num"`
 	} `json:"attributes"`
-	ClientId string `json:"client_id"`
-	Email    string `json:"email"`
-	Id       string `json:"id"`
-	Sub      string `json:"sub"`
+	ClientId          string `json:"client_id"`
+	Email             string `json:"email"`
+	Id                string `json:"id"`
+	Sub               string `json:"sub"`
+	PreferredUsername string `json:"preferred_username"`
+	Username          string `json:"username"`
+	Name              string `json:"name"`
+	PhoneNumber       string `json:"phone_number"`
 }

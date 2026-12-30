@@ -28,19 +28,24 @@ var defaultTransport = &http.Transport{
 	DisableKeepAlives:   false,
 }
 
-// do 执行请求: 复用 defaultTransport 连接池, 用每请求 http.Client 的 Timeout 控制超时。
+// do 执行请求: 复用调用方 Transport 的连接池, 用每请求 http.Client 的 Timeout 控制超时。
 // 注意: 不能用 context.WithTimeout + defer cancel 包在返回 response 的外层 ——
 // cancel 会在 do 返回时立即触发, 导致调用方后续 io.ReadAll(resp.Body) 读到
 // "context canceled"(响应体较大、分片传输时必现)。
-func do(request *http.Request, timeout int) (*http.Response, error) {
+func do(request *http.Request, timeout int, transport http.RoundTripper) (*http.Response, error) {
 	client := &http.Client{
-		Transport: defaultTransport,
+		Transport: transport,
 		Timeout:   time.Duration(timeout) * time.Second,
 	}
 	return client.Do(request)
 }
 
 func Get(headers map[string]string, url string, timeout int) (*http.Response, error) {
+	return GetWithTransport(headers, url, timeout, defaultTransport)
+}
+
+// GetWithTransport 使用调用方指定的 Transport 发起 GET 请求，保留统一的 SSRF 校验。
+func GetWithTransport(headers map[string]string, url string, timeout int, transport http.RoundTripper) (*http.Response, error) {
 	if err := checkSSRF(url); err != nil {
 		return nil, err
 	}
@@ -54,7 +59,7 @@ func Get(headers map[string]string, url string, timeout int) (*http.Response, er
 		request.Header.Set(k, v)
 	}
 
-	resp, err := do(request, timeout)
+	resp, err := do(request, timeout, transport)
 	if err != nil {
 		logc.Error(context.Background(), fmt.Sprintf("Tools get 请求发送失败, err: %s", err.Error()))
 		return nil, err
@@ -64,6 +69,11 @@ func Get(headers map[string]string, url string, timeout int) (*http.Response, er
 }
 
 func Post(headers map[string]string, url string, bodyReader *bytes.Reader, timeout int) (*http.Response, error) {
+	return PostWithTransport(headers, url, bodyReader, timeout, defaultTransport)
+}
+
+// PostWithTransport 使用调用方指定的 Transport 发起 POST 请求，保留统一的 SSRF 校验。
+func PostWithTransport(headers map[string]string, url string, bodyReader *bytes.Reader, timeout int, transport http.RoundTripper) (*http.Response, error) {
 	if err := checkSSRF(url); err != nil {
 		return nil, err
 	}
@@ -78,7 +88,7 @@ func Post(headers map[string]string, url string, bodyReader *bytes.Reader, timeo
 		request.Header.Set(k, v)
 	}
 
-	resp, err := do(request, timeout)
+	resp, err := do(request, timeout, transport)
 	if err != nil {
 		logc.Error(context.Background(), fmt.Sprintf("Tools post 请求发送失败, err: %s", err.Error()))
 		return nil, err
