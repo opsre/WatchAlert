@@ -5,7 +5,6 @@ import "watchAlert/internal/models"
 // RequestUserRoleCreate 请求创建用户角色
 type RequestUserRoleCreate struct {
 	Name        string                   `json:"name"`
-	Description string                   `json:"description"`
 	Permissions []models.UserPermissions `json:"permissions" gorm:"permissions;serializer:json"`
 	CreateAt    int64                    `json:"create_at"`
 }
@@ -14,7 +13,6 @@ type RequestUserRoleCreate struct {
 type RequestUserRoleUpdate struct {
 	ID          string                   `json:"id"`
 	Name        string                   `json:"name"`
-	Description string                   `json:"description"`
 	Permissions []models.UserPermissions `json:"permissions" gorm:"permissions;serializer:json"`
 	CreateAt    int64                    `json:"create_at"`
 }

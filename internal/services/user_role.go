@@ -40,7 +40,6 @@ func (ur userRoleService) Create(req interface{}) (interface{}, interface{}) {
 	err := ur.ctx.DB.UserRole().Create(models.UserRole{
 		ID:          "ur-" + tools.RandId(),
 		Name:        r.Name,
-		Description: r.Description,
 		Permissions: r.Permissions,
 		UpdateAt:    time.Now().Unix(),
 	})
@@ -57,7 +56,6 @@ func (ur userRoleService) Update(req interface{}) (interface{}, interface{}) {
 	err := ur.ctx.DB.UserRole().Update(models.UserRole{
 		ID:          r.ID,
 		Name:        r.Name,
-		Description: r.Description,
 		Permissions: r.Permissions,
 		UpdateAt:    time.Now().Unix(),
 	})

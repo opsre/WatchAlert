@@ -100,21 +100,17 @@ func NewDBClient(dbcfg DBConfig) *gorm.DB {
 		db.Logger = logger.Default.LogMode(logger.Silent)
 	}
 
-	cleanupBuiltinWebhookMappingTemplates(db)
 	initPermissionsSQL(db)
 
 	return db
 }
 
-// cleanupBuiltinWebhookMappingTemplates 清理历史内置（默认）映射模板数据并移除 built_in 列
-func cleanupBuiltinWebhookMappingTemplates(db *gorm.DB) {
-	table := &models.AlertWebhookMappingTemplate{}
-	if db.Migrator().HasColumn(table, "built_in") {
-		if err := db.Exec("DELETE FROM w8t_alert_webhook_mapping_templates WHERE built_in = ?", true).Error; err != nil {
-			logc.Errorf(context.Background(), "failed to delete builtin webhook mapping templates: %s", err)
-		}
-		if err := db.Migrator().DropColumn(table, "built_in"); err != nil {
-			logc.Errorf(context.Background(), "failed to drop built_in column: %s", err)
+// cleanupDatasourceFields 移除数据源表历史遗留的 description 列
+func cleanupDatasourceFields(db *gorm.DB) {
+	table := &models.AlertDataSource{}
+	if db.Migrator().HasColumn(table, "description") {
+		if err := db.Migrator().DropColumn(table, "description"); err != nil {
+			logc.Errorf(context.Background(), "failed to drop alert_data_sources description column: %s", err)
 		}
 	}
 }

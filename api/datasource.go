@@ -330,7 +330,6 @@ func (datasourceController datasourceController) Ping(ctx *gin.Context) {
 			DsAliCloudConfig: r.DsAliCloudConfig,
 			AWSCloudWatch:    r.AWSCloudWatch,
 			ClickHouseConfig: r.ClickHouseConfig,
-			Description:      r.Description,
 			KubeConfig:       r.KubeConfig,
 			Enabled:          r.Enabled,
 		})

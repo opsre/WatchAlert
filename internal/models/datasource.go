@@ -12,7 +12,6 @@ type AlertDataSource struct {
 	DsAliCloudConfig DsAliCloudConfig       `json:"dsAliCloudConfig" gorm:"dsAliCloudConfig;serializer:json"`
 	AWSCloudWatch    AWSCloudWatch          `json:"awsCloudwatch" gorm:"awsCloudwatch;serializer:json"`
 	ClickHouseConfig DsClickHouseConfig     `json:"clickhouseConfig" gorm:"clickhouseConfig;serializer:json"`
-	Description      string                 `json:"description"`
 	KubeConfig       string                 `json:"kubeConfig"`
 	UpdateBy         string                 `json:"updateBy"`
 	UpdateAt         int64                  `json:"updateAt"`

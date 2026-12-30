@@ -22,7 +22,6 @@ type RequestDatasourceCreate struct {
 	DsAliCloudConfig models.DsAliCloudConfig   `json:"dsAliCloudConfig" `
 	AWSCloudWatch    models.AWSCloudWatch      `json:"awsCloudwatch" `
 	ClickHouseConfig models.DsClickHouseConfig `json:"clickhouseConfig"`
-	Description      string                    `json:"description"`
 	KubeConfig       string                    `json:"kubeConfig"`
 	UpdateBy         string                    `json:"updateBy"`
 	Enabled          *bool                     `json:"enabled" `
@@ -40,7 +39,6 @@ type RequestDatasourceUpdate struct {
 	DsAliCloudConfig models.DsAliCloudConfig   `json:"dsAliCloudConfig" `
 	AWSCloudWatch    models.AWSCloudWatch      `json:"awsCloudwatch" `
 	ClickHouseConfig models.DsClickHouseConfig `json:"clickhouseConfig"`
-	Description      string                    `json:"description"`
 	KubeConfig       string                    `json:"kubeConfig"`
 	UpdateBy         string                    `json:"updateBy"`
 	Enabled          *bool                     `json:"enabled" `
