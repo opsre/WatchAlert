@@ -77,36 +77,27 @@ func handleAlert(ctx *ctx.Context, processType string, faultCenter models.FaultC
 
 				for _, route := range routes {
 					// 设置值班用户信息
-					dutyUsers := getDutyUsers(ctx, noticeData, route.NoticeType)
-					event.DutyUser = strings.Join(dutyUsers, " ")
+					event.DutyUser = strings.Join(getDutyUsers(ctx, noticeData, route.NoticeType), " ")
 
 					// 生成告警内容
 					content := generateAlertContent(ctx, event, noticeData, route)
 
+					// 收件人 = 路由中配置的收件人 + 值班用户的联系方式
+					recipients := slices.Concat(route.To, getDutyContacts(ctx, noticeData, route.NoticeType))
+
 					// 构建邮件信息
 					email := models.Email{
 						Subject: route.Subject,
-						To:      route.To,
+						To:      recipients,
 						CC:      route.CC,
 					}
 
 					phone := models.Phone{
-						To: route.To,
+						To: recipients,
 					}
 
 					sms := models.SMS{
-						To: route.To,
-					}
-
-					if len(dutyUsers) > 0 {
-						switch route.NoticeType {
-						case "Phone":
-							phone.To = append(phone.To, dutyUsers...)
-						case "SMS":
-							sms.To = append(sms.To, dutyUsers...)
-						case "Email":
-							email.To = append(email.To, dutyUsers...)
-						}
+						To: recipients,
 					}
 
 					// 发送告警
@@ -364,6 +355,27 @@ func generateAlertContent(ctx *ctx.Context, alert *models.AlertCurEvent, noticeD
 	return template.CardContentMsg
 }
 
+// getDutyContacts 获取值班用户的联系方式(邮箱/手机号), 未填写的用户会被跳过
+func getDutyContacts(ctx *ctx.Context, noticeData models.AlertNotice, noticeType string) []string {
+	if noticeType != "Email" && noticeType != "Phone" && noticeType != "SMS" {
+		return nil
+	}
+
+	users, _ := ctx.DB.DutyCalendar().GetDutyUserData(*noticeData.GetDutyId(), time.Now().Format("2006-1-2"))
+	var contacts []string
+	for _, user := range users {
+		contact := user.Phone
+		if noticeType == "Email" {
+			contact = user.Email
+		}
+		if contact != "" {
+			contacts = append(contacts, contact)
+		}
+	}
+	return contacts
+}
+
+// getDutyUsers 获取值班用户在通知内容中的展示名称
 func getDutyUsers(ctx *ctx.Context, noticeData models.AlertNotice, noticeType string) []string {
 	var us []string
 	users, ok := ctx.DB.DutyCalendar().GetDutyUserData(*noticeData.GetDutyId(), time.Now().Format("2006-1-2"))
