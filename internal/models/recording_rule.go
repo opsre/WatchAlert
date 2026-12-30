@@ -7,7 +7,7 @@ import (
 
 // RecordingRule 记录规则模型
 type RecordingRule struct {
-	TenantId       string            `json:"tenantId" gorm:"column:tenant_id;index"`
+	TenantId       string            `json:"tenantId" gorm:"column:tenant_id;size:191;index"`
 	RuleId         string            `json:"ruleId" gorm:"column:rule_id;primaryKey"`
 	DatasourceType string            `json:"datasourceType" gorm:"column:datasource_type"`
 	DatasourceId   string            `json:"datasourceId" gorm:"column:datasource_id;serializer:json"`

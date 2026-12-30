@@ -2,7 +2,7 @@ package models
 
 type RecordingRuleGroup struct {
 	ID       int64  `json:"id" gorm:"autoIncrement"`
-	TenantId string `json:"tenantId" gorm:"index"`
+	TenantId string `json:"tenantId" gorm:"size:191;index"`
 	Name     string `json:"name" gorm:"column:name"`
 }
 

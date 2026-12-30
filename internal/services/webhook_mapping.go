@@ -99,7 +99,7 @@ func validateWebhookMappingConfig(config models.WebhookMappingConfig) error {
 	}
 	var hasFiring, hasResolved bool
 	for _, value := range config.StatusMapping {
-		switch value {
+		switch normalizeWebhookTargetStatus(value) {
 		case "firing":
 			hasFiring = true
 		case "resolved":
@@ -107,7 +107,7 @@ func validateWebhookMappingConfig(config models.WebhookMappingConfig) error {
 		}
 	}
 	if !hasFiring || !hasResolved {
-		return fmt.Errorf("statusMapping 必须同时包含 firing 和 resolved 目标状态")
+		return fmt.Errorf("statusMapping 必须同时包含 alerting（告警中）和 recovered（已恢复）目标状态")
 	}
 	if len(config.TimeFormats) == 0 || len(config.TimeFormats) > 3 {
 		return fmt.Errorf("timeFormats 必须配置 1～3 种时间格式")
@@ -183,8 +183,10 @@ func validateWebhookMappingValues(values map[string]string, status bool) error {
 		seen[key] = struct{}{}
 		target = strings.TrimSpace(target)
 		if status {
-			if target != "firing" && target != "resolved" {
-				return fmt.Errorf("目标状态仅支持 firing 或 resolved")
+			switch target {
+			case "alerting", "recovered", "firing", "resolved":
+			default:
+				return fmt.Errorf("目标状态仅支持 alerting（告警中）或 recovered（已恢复）")
 			}
 			continue
 		}
@@ -348,7 +350,7 @@ func normalizeWebhookMappedAlert(item map[string]interface{}, sourceType, integr
 	if rawStatus == "" {
 		return result, fmt.Errorf("告警 %s 缺少状态", result.name)
 	}
-	result.status = webhookMappedValue(rawStatus, config.StatusMapping)
+	result.status = normalizeWebhookTargetStatus(webhookMappedValue(rawStatus, config.StatusMapping))
 	if result.status != "firing" && result.status != "resolved" {
 		return result, fmt.Errorf("告警 %s 包含未知状态: %s", result.name, rawStatus)
 	}
@@ -425,6 +427,18 @@ func webhookMappedString(item map[string]interface{}, path string) string {
 		return ""
 	}
 	return strings.TrimSpace(result)
+}
+
+// normalizeWebhookTargetStatus 将映射目标状态归一化为内部 firing/resolved。
+// 支持后端事件状态 alerting（告警中）/ recovered（已恢复），并兼容旧的 firing/resolved 配置。
+func normalizeWebhookTargetStatus(target string) string {
+	switch strings.TrimSpace(target) {
+	case "alerting", "firing":
+		return "firing"
+	case "recovered", "resolved":
+		return "resolved"
+	}
+	return ""
 }
 
 func webhookMappedValue(value string, mappings map[string]string) string {

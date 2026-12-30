@@ -17,7 +17,20 @@ type RequestWebhookMappingTemplateCreate struct {
 	Description string                      `json:"description"`
 	SourceType  string                      `json:"sourceType"`
 	Config      models.WebhookMappingConfig `json:"config"`
+	Draft       bool                        `json:"draft"`
 	CreateBy    string                      `json:"-"`
+}
+
+type RequestWebhookMappingTemplateSamples struct {
+	TenantId      string `form:"-" json:"-"`
+	TemplateId    string `form:"templateId" json:"templateId"`
+	FaultCenterId string `form:"faultCenterId" json:"faultCenterId"`
+}
+
+type ResponseWebhookIngestSample struct {
+	ID         int64           `json:"id"`
+	Payload    json.RawMessage `json:"payload"`
+	ReceivedAt int64           `json:"receivedAt"`
 }
 
 type RequestWebhookMappingTemplateUpdate struct {

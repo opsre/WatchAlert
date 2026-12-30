@@ -12,7 +12,7 @@ type PromQueryResponse struct {
 }
 
 type PrometheusTargetGroup struct {
-	TenantId string `json:"tenantId" gorm:"index"`
+	TenantId string `json:"tenantId" gorm:"size:191;index"`
 	ID       int64  `json:"id" gorm:"autoIncrement"`
 	Name     string `json:"name" gorm:"column:name"`
 }
@@ -36,7 +36,7 @@ func (PrometheusTarget) TableName() string {
 
 // PrometheusTargetVersion 记录单条 target 的变更历史
 type PrometheusTargetVersion struct {
-	TenantId     string                       `json:"tenantId" gorm:"index"`
+	TenantId     string                       `json:"tenantId" gorm:"size:191;index"`
 	TargetId     int64                        `json:"targetId" gorm:"index"`
 	ID           int64                        `json:"id" gorm:"autoIncrement"`
 	Version      int                          `json:"version"`

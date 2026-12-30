@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ type (
 		Get(req interface{}) (interface{}, interface{})
 		Copy(req interface{}) (interface{}, interface{})
 		Preview(req interface{}) (interface{}, interface{})
+		Samples(req interface{}) (interface{}, interface{})
 	}
 )
 
@@ -36,9 +38,9 @@ func (s webhookMappingTemplateService) Create(req interface{}) (interface{}, int
 	if err != nil {
 		return nil, err
 	}
-	if err := validateWebhookMappingConfig(r.Config); err != nil {
-		return nil, err
-	}
+	// 模板创建后默认为未配置状态，必须先收到告警示例并保存映射后才会生成告警
+	configured := false
+	config := models.WebhookMappingConfig{}
 	now := time.Now().Unix()
 	item := models.AlertWebhookMappingTemplate{
 		ID:          "wmt-" + tools.RandId(),
@@ -46,8 +48,8 @@ func (s webhookMappingTemplateService) Create(req interface{}) (interface{}, int
 		Name:        name,
 		Description: description,
 		SourceType:  sourceType,
-		BuiltIn:     false,
-		Config:      r.Config,
+		Configured:  configured,
+		Config:      config,
 		CreateBy:    r.CreateBy,
 		CreateAt:    now,
 		UpdateAt:    now,
@@ -60,7 +62,7 @@ func (s webhookMappingTemplateService) Create(req interface{}) (interface{}, int
 
 func (s webhookMappingTemplateService) Update(req interface{}) (interface{}, interface{}) {
 	r := req.(*types.RequestWebhookMappingTemplateUpdate)
-	item, err := s.getCustomWebhookMappingTemplate(r.TenantId, r.ID)
+	item, err := s.getMappingTemplate(r.TenantId, r.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -71,15 +73,31 @@ func (s webhookMappingTemplateService) Update(req interface{}) (interface{}, int
 	if err := validateWebhookMappingConfig(r.Config); err != nil {
 		return nil, err
 	}
+	// 必须先收到过该模板的上报告警样例，且映射能成功解析该样例，才允许启用
+	samples, err := s.ctx.DB.AlertWebhookMappingTemplate().ListSamples(r.TenantId, "", item.ID, 1)
+	if err != nil {
+		return nil, err
+	}
+	if len(samples) == 0 {
+		return nil, fmt.Errorf("尚未收到该模板的告警示例，请先通过专属上报地址发送一条测试告警后再保存")
+	}
+	results, err := transformWebhookPayload(sourceType, "webhook-"+name, "P2", r.Config, []byte(samples[0].Payload), time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("映射配置转换上报样例失败: %v", err)
+	}
+	if err := webhookMappingResultsError(results); err != nil {
+		return nil, fmt.Errorf("映射配置解析上报样例失败: %v", err)
+	}
+	if len(results) == 0 {
+		return nil, fmt.Errorf("映射配置未能从上报样例中解析出告警，请检查告警列表路径")
+	}
 	item.Name = name
 	item.Description = description
 	item.SourceType = sourceType
 	item.Config = r.Config
+	item.Configured = true
 	item.UpdateAt = time.Now().Unix()
 	if err := s.ctx.DB.AlertWebhookMappingTemplate().Update(item); err != nil {
-		return nil, err
-	}
-	if err := s.setWebhookMappingTemplateReferenceCount(&item, r.TenantId); err != nil {
 		return nil, err
 	}
 	return item, nil
@@ -87,18 +105,13 @@ func (s webhookMappingTemplateService) Update(req interface{}) (interface{}, int
 
 func (s webhookMappingTemplateService) Delete(req interface{}) (interface{}, interface{}) {
 	r := req.(*types.RequestWebhookMappingTemplateQuery)
-	item, err := s.getCustomWebhookMappingTemplate(r.TenantId, r.ID)
-	if err != nil {
+	if _, err := s.getMappingTemplate(r.TenantId, r.ID); err != nil {
 		return nil, err
-	}
-	count, err := s.ctx.DB.AlertWebhookIntegration().CountByMappingTemplate(r.TenantId, item.ID)
-	if err != nil {
-		return nil, err
-	}
-	if count > 0 {
-		return nil, fmt.Errorf("映射模板仍被 %d 个 Webhook 引用，请先更换相关 Webhook 的模板", count)
 	}
 	if err := s.ctx.DB.AlertWebhookMappingTemplate().Delete(r.TenantId, r.ID); err != nil {
+		return nil, err
+	}
+	if err := s.ctx.DB.AlertWebhookMappingTemplate().DeleteSamplesByTemplate(r.TenantId, r.ID); err != nil {
 		return nil, err
 	}
 	return nil, nil
@@ -110,21 +123,13 @@ func (s webhookMappingTemplateService) List(req interface{}) (interface{}, inter
 	if err != nil {
 		return nil, err
 	}
-	for i := range items {
-		if err := s.setWebhookMappingTemplateReferenceCount(&items[i], r.TenantId); err != nil {
-			return nil, err
-		}
-	}
 	return items, nil
 }
 
 func (s webhookMappingTemplateService) Get(req interface{}) (interface{}, interface{}) {
 	r := req.(*types.RequestWebhookMappingTemplateQuery)
-	item, err := s.getVisibleWebhookMappingTemplate(r.TenantId, r.ID)
+	item, err := s.getMappingTemplate(r.TenantId, r.ID)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.setWebhookMappingTemplateReferenceCount(&item, r.TenantId); err != nil {
 		return nil, err
 	}
 	return item, nil
@@ -132,7 +137,7 @@ func (s webhookMappingTemplateService) Get(req interface{}) (interface{}, interf
 
 func (s webhookMappingTemplateService) Copy(req interface{}) (interface{}, interface{}) {
 	r := req.(*types.RequestWebhookMappingTemplateCopy)
-	source, err := s.getVisibleWebhookMappingTemplate(r.TenantId, r.SourceTemplateId)
+	source, err := s.getMappingTemplate(r.TenantId, r.SourceTemplateId)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +160,7 @@ func (s webhookMappingTemplateService) Copy(req interface{}) (interface{}, inter
 		Name:        name,
 		Description: description,
 		SourceType:  sourceType,
-		BuiltIn:     false,
+		Configured:  source.Configured,
 		Config:      source.Config,
 		CreateBy:    r.CreateBy,
 		CreateAt:    now,
@@ -178,7 +183,7 @@ func (s webhookMappingTemplateService) Preview(req interface{}) (interface{}, in
 	config := r.Config
 	sourceType := models.WebhookSourceCustom
 	if r.TemplateId != "" {
-		item, err := s.getVisibleWebhookMappingTemplate(r.TenantId, r.TemplateId)
+		item, err := s.getMappingTemplate(r.TenantId, r.TemplateId)
 		if err != nil {
 			return nil, err
 		}
@@ -214,8 +219,36 @@ func (s webhookMappingTemplateService) Preview(req interface{}) (interface{}, in
 	return response, nil
 }
 
-func (s webhookMappingTemplateService) getVisibleWebhookMappingTemplate(tenantId, id string) (models.AlertWebhookMappingTemplate, error) {
-	item, exists, err := s.ctx.DB.AlertWebhookMappingTemplate().GetVisible(tenantId, id)
+func (s webhookMappingTemplateService) Samples(req interface{}) (interface{}, interface{}) {
+	r := req.(*types.RequestWebhookMappingTemplateSamples)
+	templateId := strings.TrimSpace(r.TemplateId)
+	if templateId == "" {
+		return nil, fmt.Errorf("映射模板ID不能为空")
+	}
+	if _, err := s.getMappingTemplate(r.TenantId, templateId); err != nil {
+		return nil, err
+	}
+	items, err := s.ctx.DB.AlertWebhookMappingTemplate().ListSamples(r.TenantId, strings.TrimSpace(r.FaultCenterId), templateId, webhookSampleMaxKeep)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]types.ResponseWebhookIngestSample, 0, len(items))
+	for _, item := range items {
+		payload := json.RawMessage(item.Payload)
+		if !json.Valid(payload) {
+			continue
+		}
+		result = append(result, types.ResponseWebhookIngestSample{
+			ID:         item.ID,
+			Payload:    payload,
+			ReceivedAt: item.ReceivedAt,
+		})
+	}
+	return result, nil
+}
+
+func (s webhookMappingTemplateService) getMappingTemplate(tenantId, id string) (models.AlertWebhookMappingTemplate, error) {
+	item, exists, err := s.ctx.DB.AlertWebhookMappingTemplate().Get(tenantId, id)
 	if err != nil {
 		return item, err
 	}
@@ -223,26 +256,6 @@ func (s webhookMappingTemplateService) getVisibleWebhookMappingTemplate(tenantId
 		return item, fmt.Errorf("映射模板不存在")
 	}
 	return item, nil
-}
-
-func (s webhookMappingTemplateService) getCustomWebhookMappingTemplate(tenantId, id string) (models.AlertWebhookMappingTemplate, error) {
-	item, exists, err := s.ctx.DB.AlertWebhookMappingTemplate().GetCustom(tenantId, id)
-	if err != nil {
-		return item, err
-	}
-	if !exists {
-		return item, fmt.Errorf("自定义映射模板不存在，内置模板只读")
-	}
-	return item, nil
-}
-
-func (s webhookMappingTemplateService) setWebhookMappingTemplateReferenceCount(item *models.AlertWebhookMappingTemplate, tenantId string) error {
-	count, err := s.ctx.DB.AlertWebhookIntegration().CountByMappingTemplate(tenantId, item.ID)
-	if err != nil {
-		return err
-	}
-	item.ReferenceCount = count
-	return nil
 }
 
 func validateWebhookMappingTemplateMetadata(tenantId, name, description, sourceType string) (string, string, string, error) {

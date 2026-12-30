@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 	"watchAlert/config"
 	"watchAlert/internal/models"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/zeromicro/go-zero/core/logc"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 )
 
@@ -83,8 +81,8 @@ func NewDBClient(dbcfg DBConfig) *gorm.DB {
 		&models.AiContentRecord{},
 		&models.Comment{},
 		&models.ApiKey{},
-		&models.AlertWebhookIntegration{},
 		&models.AlertWebhookMappingTemplate{},
+		&models.AlertWebhookIngestSample{},
 		&models.RecordingRuleGroup{},
 		&models.RecordingRule{},
 		&models.PrometheusTargetGroup{},
@@ -102,28 +100,23 @@ func NewDBClient(dbcfg DBConfig) *gorm.DB {
 		db.Logger = logger.Default.LogMode(logger.Silent)
 	}
 
+	cleanupBuiltinWebhookMappingTemplates(db)
 	initPermissionsSQL(db)
-	if err := initWebhookMappingTemplatesSQL(db); err != nil {
-		logc.Errorf(context.Background(), "failed to initialize webhook mapping templates: %s", err)
-		return nil
-	}
 
 	return db
 }
 
-func initWebhookMappingTemplatesSQL(db *gorm.DB) error {
-	now := time.Now().Unix()
-	items := models.BuiltinWebhookMappingTemplates()
-	for i := range items {
-		items[i].CreateAt = now
-		items[i].UpdateAt = now
+// cleanupBuiltinWebhookMappingTemplates 清理历史内置（默认）映射模板数据并移除 built_in 列
+func cleanupBuiltinWebhookMappingTemplates(db *gorm.DB) {
+	table := &models.AlertWebhookMappingTemplate{}
+	if db.Migrator().HasColumn(table, "built_in") {
+		if err := db.Exec("DELETE FROM w8t_alert_webhook_mapping_templates WHERE built_in = ?", true).Error; err != nil {
+			logc.Errorf(context.Background(), "failed to delete builtin webhook mapping templates: %s", err)
+		}
+		if err := db.Migrator().DropColumn(table, "built_in"); err != nil {
+			logc.Errorf(context.Background(), "failed to drop built_in column: %s", err)
+		}
 	}
-	return db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "id"}},
-		DoUpdates: clause.AssignmentColumns([]string{
-			"tenant_id", "name", "description", "source_type", "built_in", "config", "create_by", "update_at",
-		}),
-	}).Create(&items).Error
 }
 
 // initMySQLDB 初始化 MySQL 数据库连接

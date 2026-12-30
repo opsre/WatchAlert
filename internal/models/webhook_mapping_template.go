@@ -1,9 +1,6 @@
 package models
 
 const (
-	WebhookMappingTemplateGenericV1ID = "wmt-builtin-generic-v1"
-	WebhookMappingTemplateGrafanaID   = "wmt-builtin-grafana"
-
 	WebhookSourceCustom = "custom"
 
 	WebhookNameFallbackIntegration = "webhook"
@@ -38,101 +35,33 @@ type WebhookMappingConfig struct {
 }
 
 type AlertWebhookMappingTemplate struct {
-	ID             string               `json:"id" gorm:"column:id;primaryKey"`
-	TenantId       string               `json:"tenantId" gorm:"column:tenant_id;not null;uniqueIndex:idx_webhook_mapping_template_tenant_name"`
-	Name           string               `json:"name" gorm:"column:name;size:128;not null;uniqueIndex:idx_webhook_mapping_template_tenant_name"`
-	Description    string               `json:"description" gorm:"column:description;size:512"`
-	SourceType     string               `json:"sourceType" gorm:"column:source_type;size:32;not null"`
-	BuiltIn        bool                 `json:"builtIn" gorm:"column:built_in;not null"`
-	Config         WebhookMappingConfig `json:"config" gorm:"column:config;type:text;serializer:json;not null"`
-	CreateBy       string               `json:"createBy" gorm:"column:create_by"`
-	CreateAt       int64                `json:"createAt" gorm:"column:create_at"`
-	UpdateAt       int64                `json:"updateAt" gorm:"column:update_at"`
-	ReferenceCount int64                `json:"referenceCount" gorm:"-"`
+	ID          string               `json:"id" gorm:"column:id;primaryKey"`
+	TenantId    string               `json:"tenantId" gorm:"column:tenant_id;size:191;not null;uniqueIndex:idx_webhook_mapping_template_tenant_name"`
+	Name        string               `json:"name" gorm:"column:name;size:128;not null;uniqueIndex:idx_webhook_mapping_template_tenant_name"`
+	Description string               `json:"description" gorm:"column:description;size:512"`
+	SourceType  string               `json:"sourceType" gorm:"column:source_type;size:32;not null"`
+	Configured  bool                 `json:"configured" gorm:"column:configured;not null"`
+	Config      WebhookMappingConfig `json:"config" gorm:"column:config;type:text;serializer:json;not null"`
+	CreateBy    string               `json:"createBy" gorm:"column:create_by"`
+	CreateAt    int64                `json:"createAt" gorm:"column:create_at"`
+	UpdateAt    int64                `json:"updateAt" gorm:"column:update_at"`
 }
 
 func (AlertWebhookMappingTemplate) TableName() string {
 	return "w8t_alert_webhook_mapping_templates"
 }
 
-func BuiltinWebhookMappingTemplates() []AlertWebhookMappingTemplate {
-	return []AlertWebhookMappingTemplate{
-		{
-			ID:          WebhookMappingTemplateGenericV1ID,
-			Name:        "Generic v1",
-			Description: "通用 JSON 主动上报契约，要求 version=v1 和 alerts 数组",
-			SourceType:  WebhookSourceGeneric,
-			BuiltIn:     true,
-			CreateBy:    "system",
-			Config: WebhookMappingConfig{
-				AlertListPath:  "alerts",
-				RequiredValues: map[string]string{"version": "v1"},
-				FieldMappings: WebhookMappingFieldMappings{
-					Name:        "name",
-					Status:      "status",
-					Fingerprint: "fingerprint",
-					Severity:    "severity",
-					Labels:      "labels",
-					Annotations: "annotations",
-					StartsAt:    "startsAt",
-					EndsAt:      "endsAt",
-				},
-				StatusMapping: map[string]string{
-					"firing":   "firing",
-					"resolved": "resolved",
-				},
-				SeverityMapping: map[string]string{
-					"critical": "P0",
-					"warning":  "P1",
-					"info":     "P2",
-				},
-				TimeFormats: []string{WebhookTimeFormatRFC3339},
-			},
-		},
-		{
-			ID:          WebhookMappingTemplateGrafanaID,
-			Name:        "Grafana 默认 Webhook",
-			Description: "适配 Grafana Alerting 默认 Webhook JSON，无需自定义 Header 或 payload",
-			SourceType:  WebhookSourceGrafana,
-			BuiltIn:     true,
-			CreateBy:    "system",
-			Config: WebhookMappingConfig{
-				AlertListPath: "alerts",
-				FieldMappings: WebhookMappingFieldMappings{
-					Name:        "labels.alertname",
-					Status:      "status",
-					Fingerprint: "fingerprint",
-					Severity:    "labels.severity",
-					Labels:      "labels",
-					Annotations: "annotations",
-					StartsAt:    "startsAt",
-					EndsAt:      "endsAt",
-				},
-				StatusMapping: map[string]string{
-					"firing":   "firing",
-					"resolved": "resolved",
-				},
-				SeverityMapping: map[string]string{
-					"critical": "P0",
-					"warning":  "P1",
-					"info":     "P2",
-				},
-				TimeFormats:  []string{WebhookTimeFormatRFC3339},
-				NameFallback: WebhookNameFallbackIntegration,
-				LabelMappings: map[string]string{
-					"grafana_generator_url": "generatorURL",
-					"grafana_dashboard_url": "dashboardURL",
-					"grafana_panel_url":     "panelURL",
-					"grafana_image_url":     "imageURL",
-					"grafana_silence_url":   "silenceURL",
-				},
-				AnnotationMappings: map[string]string{
-					"values":       "values",
-					"generatorURL": "generatorURL",
-					"dashboardURL": "dashboardURL",
-					"panelURL":     "panelURL",
-				},
-			},
-		},
-	}
+// AlertWebhookIngestSample 记录模板尚未配置映射时收到的原始 Webhook 请求体，
+// 供前端据此配置字段映射，避免用户猜测上报字段。
+type AlertWebhookIngestSample struct {
+	ID            int64  `json:"id" gorm:"column:id;primaryKey;autoIncrement"`
+	TenantId      string `json:"tenantId" gorm:"column:tenant_id;size:191;not null;index:idx_webhook_sample_lookup,priority:1"`
+	FaultCenterId string `json:"faultCenterId" gorm:"column:fault_center_id;size:191;not null;index:idx_webhook_sample_lookup,priority:2"`
+	TemplateId    string `json:"templateId" gorm:"column:template_id;size:64;not null;index:idx_webhook_sample_lookup,priority:3"`
+	Payload       string `json:"payload" gorm:"column:payload;type:text;not null"`
+	ReceivedAt    int64  `json:"receivedAt" gorm:"column:received_at"`
+}
+
+func (AlertWebhookIngestSample) TableName() string {
+	return "w8t_alert_webhook_ingest_samples"
 }

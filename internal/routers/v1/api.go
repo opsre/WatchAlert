@@ -51,10 +51,8 @@ func Router(engine *gin.Engine) {
 			api.RecordingRuleGroupController.API(w8t)
 			api.RecordingRuleController.API(w8t)
 			api.PrometheusController.API(w8t)
-			api.WebhookIntegrationController.API(w8t)
 			api.WebhookMappingTemplateController.API(w8t)
-			w8t.POST("webhook/ingest", middleware.WebhookAuth(), api.WebhookController.Ingest)
-			w8t.POST("webhook/sample", middleware.WebhookAuth(), api.WebhookController.CaptureSample)
+			w8t.POST("webhook/ingest/:faultCenterId", api.WebhookController.Ingest)
 		}
 
 		oidc := v1.Group("oidc")

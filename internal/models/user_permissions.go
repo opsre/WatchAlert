@@ -247,46 +247,6 @@ func PermissionsInfo() map[string]UserPermissions {
 			Key: "修改故障中心基本信息",
 			API: "/api/w8t/faultCenter/faultCenterReset",
 		},
-		"webhookIntegrationList": {
-			Key: "查看 Webhook 接入列表",
-			API: "/api/w8t/webhookIntegration/list",
-		},
-		"webhookIntegrationGet": {
-			Key: "查看 Webhook 接入详情",
-			API: "/api/w8t/webhookIntegration/get",
-		},
-		"webhookIntegrationCreate": {
-			Key: "创建 Webhook 接入",
-			API: "/api/w8t/webhookIntegration/create",
-		},
-		"webhookIntegrationUpdate": {
-			Key: "更新 Webhook 接入",
-			API: "/api/w8t/webhookIntegration/update",
-		},
-		"webhookIntegrationDelete": {
-			Key: "删除 Webhook 接入",
-			API: "/api/w8t/webhookIntegration/delete",
-		},
-		"webhookIntegrationChangeStatus": {
-			Key: "修改 Webhook 接入状态",
-			API: "/api/w8t/webhookIntegration/changeStatus",
-		},
-		"webhookIntegrationRotateToken": {
-			Key: "轮换 Webhook 接入 Token",
-			API: "/api/w8t/webhookIntegration/rotateToken",
-		},
-		"webhookIntegrationStartSample": {
-			Key: "开启 Webhook 在线样例采集",
-			API: "/api/w8t/webhookIntegration/startSample",
-		},
-		"webhookIntegrationStopSample": {
-			Key: "停止 Webhook 在线样例采集",
-			API: "/api/w8t/webhookIntegration/stopSample",
-		},
-		"webhookIntegrationGetSample": {
-			Key: "查看 Webhook 在线样例",
-			API: "/api/w8t/webhookIntegration/getSample",
-		},
 		"webhookMappingTemplateList": {
 			Key: "查看 Webhook 映射模板列表",
 			API: "/api/w8t/webhookMappingTemplate/list",
@@ -314,6 +274,10 @@ func PermissionsInfo() map[string]UserPermissions {
 		"webhookMappingTemplatePreview": {
 			Key: "预览 Webhook 映射结果",
 			API: "/api/w8t/webhookMappingTemplate/preview",
+		},
+		"webhookMappingTemplateSamples": {
+			Key: "查看 Webhook 上报样例",
+			API: "/api/w8t/webhookMappingTemplate/samples",
 		},
 		"listComments": {
 			Key: "查看评论列表",

@@ -29,6 +29,7 @@ func (webhookMappingTemplateController) API(gin *gin.RouterGroup) {
 	{
 		read.GET("list", WebhookMappingTemplateController.List)
 		read.GET("get", WebhookMappingTemplateController.Get)
+		read.GET("samples", WebhookMappingTemplateController.Samples)
 		read.POST("preview", WebhookMappingTemplateController.Preview)
 	}
 }
@@ -111,6 +112,18 @@ func (webhookMappingTemplateController) Get(ctx *gin.Context) {
 	r.TenantId = ctx.GetString(middleware.TenantIDHeaderKey)
 	Service(ctx, func() (interface{}, interface{}) {
 		return services.WebhookMappingTemplateService.Get(r)
+	})
+}
+
+func (webhookMappingTemplateController) Samples(ctx *gin.Context) {
+	r := new(types.RequestWebhookMappingTemplateSamples)
+	BindQuery(ctx, r)
+	if ctx.IsAborted() {
+		return
+	}
+	r.TenantId = ctx.GetString(middleware.TenantIDHeaderKey)
+	Service(ctx, func() (interface{}, interface{}) {
+		return services.WebhookMappingTemplateService.Samples(r)
 	})
 }
 
